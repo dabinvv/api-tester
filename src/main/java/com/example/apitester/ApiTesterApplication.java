@@ -15,6 +15,9 @@ import com.example.apitester.report.ConsoleReporter;
 import com.example.apitester.repository.JsonFileTestCaseRepository;
 import com.example.apitester.repository.TestCaseRepository;
 import com.example.apitester.service.TestRunnerService;
+import com.example.apitester.history.HistoryReporter;
+import com.example.apitester.history.HistoryRepository;
+import org.apache.ibatis.exceptions.PersistenceException;
 
 import java.util.List;
 
@@ -45,6 +48,10 @@ public class ApiTesterApplication {
             return EXIT_OK;
         }
 
+        if (options.showHistory() || options.testHistory() != null) {
+            return showHistory(options);
+        }
+
         // 2. Wire dependencies by hand
         TestCaseRepository repository = new JsonFileTestCaseRepository(options.file());
         HttpExecutor executor = new HttpExecutor();
@@ -71,7 +78,31 @@ public class ApiTesterApplication {
 
         reporter.print(results, elapsedMs);
 
+        if (options.save()) {
+        try {
+            new HistoryRepository(options.database()).save(results, elapsedMs);
+        } catch (PersistenceException e) {
+            System.err.println("Warning: could not save history: " + e.getMessage());
+        }
+}
+
         boolean allPassed = results.stream().allMatch(TestResult::passed);
         return allPassed ? EXIT_OK : EXIT_TESTS_FAILED;
+    }
+
+    private static int showHistory(CliOptions options) {
+        try {
+            HistoryRepository history = new HistoryRepository(options.database());
+            HistoryReporter reporter = new HistoryReporter(System.out);
+            if (options.testHistory() != null) {
+                reporter.printTest(options.testHistory(), history.historyOf(options.testHistory()));
+            } else {
+                reporter.printRuns(history.recentRuns());
+            }
+            return EXIT_OK;
+        } catch (PersistenceException e) {
+            System.err.println("Could not read history: " + e.getMessage());
+            return EXIT_USAGE;
+        }
     }
 }

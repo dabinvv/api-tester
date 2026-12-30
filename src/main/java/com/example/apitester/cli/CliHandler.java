@@ -12,6 +12,12 @@ public final class CliHandler {
             Options:
               -h, --help     Show this help and exit
                   --no-color Disable colored output
+                        --save     Save this run to the history database
+                        --history  Show recent runs (no test file needed)
+                        --test-history <name>
+                                    Show recent results of one test
+                        --db <file>
+                                    History database (default: api-tester-history.db)
 
             Exit codes:
               0  all tests passed
@@ -26,9 +32,18 @@ public final class CliHandler {
         Path file = null;
         boolean help = false;
         boolean color = colorSupportedByDefault();
+        boolean save = false;
+        boolean history = false;
+        String testHistory = null;
+        Path database = Path.of("api-tester-history.db");
 
-        for (String arg : args) {
+        for (int i = 0; i < args.length; i++) {
+            String arg = args[i];
             switch (arg) {
+                case "--save" -> save = true;
+                case "--history" -> history = true;
+                case "--test-history" -> testHistory = valueAfter(args, i++);
+                case "--db" -> database = Path.of(valueAfter(args, i++));
                 case "-h", "--help" -> help = true;
                 case "--no-color" -> color = false;
                 default -> {
@@ -43,11 +58,18 @@ public final class CliHandler {
             }
         }
 
-        if (!help && file == null) {
-            throw new CliException("Missing test file");
-        }
-        return new CliOptions(file, help, color);
+    if (!help && !history && testHistory == null && file == null) {
+        throw new CliException("Missing test file");
     }
+    return new CliOptions(file, help, color, save, history, testHistory, database);
+}
+
+private static String valueAfter(String[] args, int i) {
+    if (i + 1 >= args.length) {
+        throw new CliException(args[i] + " needs a value");
+    }
+    return args[i + 1];
+}
 
     /** Color only when attached to a terminal and the NO_COLOR convention isn't set. */
     private static boolean colorSupportedByDefault() {

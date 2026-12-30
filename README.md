@@ -55,17 +55,39 @@ java -jar target/api-tester.jar --help
 | `assertions[].expected` | yes | Compared as text for `JSON_PATH` |
 | `assertions[].path` | JSON_PATH only | JsonPath expression, e.g. `$.items[0].id` |
 
+### Run history
+Results can be saved to a local SQLite file. Nothing is saved unless you pass `--save`.
+
+```bash
+java -jar target/api-tester.jar --save my-api-tests.json
+java -jar target/api-tester.jar --history
+java -jar target/api-tester.jar --test-history "Get user 1"
+```
+
+| Option | Description |
+|---|---|
+| `--save` | Save this run |
+| `--history` | Show the 20 most recent runs |
+| `--test-history <name>` | Show the 20 most recent results of one test |
+| `--db <file>` | History file (default: `api-tester-history.db` in the current folder) |
+
+Tests are matched by name, so renaming a test starts a new history, and tests with the same name share one.
+If you use `--db` when saving, use it again when reading.
+
 ## Architecture
 ```
 main -> CliHandler -> TestCaseRepository -> TestRunnerService -> ConsoleReporter
-                                              |-> HttpExecutor
-                                              |-> AssertionEvaluator(s)
+           |                                  |-> HttpExecutor       |
+           |                                  |-> AssertionEvaluator(s)
+           |                                                         v  (--save)
+           +-- (--history, --test-history) -----------------> HistoryRepository -> SQLite
 ```
 - `repository/`: loads and validates test definitions (interface + JSON implementation)
 - `service/`: orchestrates a run; turns failures into results
 - `client/`: sends HTTP requests
 - `assertion/`: one evaluator class per assertion type
 - `report/`: formats output; `cli/`: parses arguments
+- `history/`: saves and shows past runs (MyBatis + SQLite)
 
 ### Adding a new assertion type
 1. Add a value to `AssertionType`
@@ -82,3 +104,4 @@ mvn test
 - No variables or request chaining
 - Tests run sequentially; 10 second timeout per request
 - `JSON_PATH` compares scalar values as text only
+- History in CI is lost between jobs unless the database file is kept

@@ -36,13 +36,11 @@ public class TestRunnerService {
         try {
             response = executor.send(testCase.request());
         } catch (IOException e) {
-            // Covers timeouts, connection refused, unknown host
             return TestResult.errored(testCase.name(), "Request failed: " + e);
         } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();   // restore the flag, never swallow it
+            Thread.currentThread().interrupt();
             return TestResult.errored(testCase.name(), "Interrupted");
         } catch (IllegalArgumentException e) {
-            // Thrown by URI.create / HttpRequest for a malformed URL or method
             return TestResult.errored(testCase.name(), "Invalid request: " + e.getMessage());
         }
 
@@ -50,7 +48,7 @@ public class TestRunnerService {
         for (Assertion assertion : testCase.assertions()) {
             outcomes.add(evaluate(assertion, response));
         }
-        return TestResult.completed(testCase.name(), outcomes);
+        return TestResult.completed(testCase.name(), outcomes, response.durationMs());
     }
 
     private AssertionOutcome evaluate(Assertion assertion, ApiResponse response) {
